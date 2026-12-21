@@ -1,0 +1,28 @@
+# JavaScript dependencies and generated web assets
+app/node_modules/
+app/dist/
+
+# Android and Gradle build output
+app/android/.gradle/
+app/android/**/build/
+app/android/local.properties
+.gradle-user-home/
+
+# Windows desktop build output
+desktop/build/
+desktop/dist/
+
+# Python caches and local environments
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+**/.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Local logs and editor files
+*.log
+.idea/
+.vscode/

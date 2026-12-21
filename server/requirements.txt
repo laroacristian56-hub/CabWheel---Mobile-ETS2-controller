@@ -1,0 +1,7 @@
+# Core runtime dependencies for the ETS2 Phone Controller PC Bridge
+websockets>=14.0
+vgamepad>=0.1.0
+pynput>=1.7.7
+
+# Optional dev / test tools (install separately if desired):
+# pytest>=8.0

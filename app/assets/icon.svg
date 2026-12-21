@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <title>Steer App Icon</title>
+  <desc>Flat geometric steering wheel icon in cozy matte palette (#16181f, #272e3c, #343c4d, #454f64, #ff758f, #f8f6f2, #52e3a8)</desc>
+
+  <g id="background">
+    <rect id="card-bg" x="0" y="0" width="512" height="512" rx="112" ry="112" fill="#16181f"/>
+  </g>
+
+  <g id="steering-wheel">
+    <g id="spokes" stroke="#272e3c" stroke-width="40" stroke-linecap="round">
+      <line id="spoke-left" x1="256" y1="256" x2="110.72" y2="284.24"/>
+      <line id="spoke-right" x1="256" y1="256" x2="401.28" y2="284.24"/>
+      <line id="spoke-bottom" x1="256" y1="256" x2="256" y2="404"/>
+    </g>
+
+    <g id="rim">
+      <circle id="rim-ring" cx="256" cy="256" r="148" stroke="#343c4d" stroke-width="48" fill="none"/>
+    </g>
+
+    <g id="thumb-grips" stroke="#454f64" stroke-width="54" stroke-linecap="round" fill="none">
+      <path id="grip-left" d="M 114.47 299.27 A 148 148 0 0 1 114.47 212.73"/>
+      <path id="grip-right" d="M 397.53 212.73 A 148 148 0 0 1 397.53 299.27"/>
+    </g>
+
+    <g id="center-marker">
+      <rect id="coral-pill" x="244" y="81" width="24" height="54" rx="12" ry="12" fill="#ff758f"/>
+    </g>
+
+    <g id="hub">
+      <circle id="hub-cream" cx="256" cy="256" r="54" fill="#f8f6f2"/>
+      <rect id="hub-mint-pill" x="237" y="248" width="38" height="16" rx="8" ry="8" fill="#52e3a8"/>
+    </g>
+  </g>
+</svg>

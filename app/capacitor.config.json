@@ -1,0 +1,18 @@
+{
+  "appId": "com.ets2controller.app",
+  "appName": "CabWheel Controller",
+  "webDir": "dist",
+  "backgroundColor": "#16181f",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "plugins": {
+    "SystemBars": {
+      "hidden": true,
+      "style": "DARK",
+      "insetsHandling": "disable",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

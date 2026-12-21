@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">CabWheel</string>
+    <string name="title_activity_main">CabWheel Controller</string>
+    <string name="package_name">com.ets2controller.app</string>
+    <string name="custom_url_scheme">com.ets2controller.app</string>
+</resources>

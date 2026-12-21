@@ -1,301 +1,156 @@
-# CabWheel Controller v3.0
+﻿# CabWheel Controller
 
-Turn your Android phone into a low-latency, **100% offline** steering wheel, analog pedal set, H-shifter/sequential transmission, real-time telemetry dashboard, and 32-action truck button box for **Euro Truck Simulator 2 (ETS2)** on Windows.
+CabWheel Controller turns an Android phone into a configurable controller for **Euro Truck Simulator 2 (ETS2) on Windows**. Use the phone as a steering wheel, pedal set, camera control, shifter, and truck button panel, with optional live telemetry.
 
-- **Zero terminal required on Windows** — double-click `desktop\dist\ETS2WheelBridge.exe` (~32 MB native desktop app) with system-tray support, one-click USB/Firewall/Telemetry setup, and live input monitoring.
-- **100% offline** — zero internet, zero external URLs, zero cloud services. Works over **Wi-Fi / LAN**, **USB Cable (ADB Reverse)**, or **USB Tethering**.
-- **Silky analog controls** — Xbox 360 Controller emulation via **ViGEmBus** (`vgamepad`) with a `~125Hz` (`8ms`) monotonic axis interpolator that eliminates Wi-Fi burst stutter.
-- **Optional analog Clutch** on **Right Stick Y** (isolated from steering).
-- **Live ETS2 telemetry** — zero-dependency shared-memory reader for `Local\SCSTelemetry` (`RenCloud/scs-sdk-plugin` v1.12, diff-only `15Hz` broadcast) driving a mini dashboard cluster and auto-synced cab indicators.
-- **32 ETS2 hotkeys** via `pynput` (including Numpad VK codes `num0`–`num9` for H-Shifter & Range/Splitter).
-- **Standalone offline Android APK** (`CabWheel`, full name `CabWheel Controller`, v3.0.0, Capacitor 9.2 + Vite 8 + TypeScript) — sticky immersive fullscreen, `sensorLandscape`, native wake-lock, haptics, and flat matte borderless UI.
+The Android app sends input over a local WebSocket connection to the Windows bridge. The bridge exposes a virtual Xbox 360 controller and sends configured keyboard actions to ETS2. You can connect over a local Wi-Fi/LAN network, USB with Android Debug Bridge (ADB) reverse forwarding, or USB tethering.
 
----
+## Features
 
-## Quick Start (Recommended — Windows Desktop App)
+- **Steering:** touch wheel or slider steering, with optional gyro steering.
+- **Pedals:** touch controls for throttle and brake, with optional analog clutch on the right stick's vertical axis.
+- **Camera:** a wide horizontal slider controls in-cab camera look left and right. Releasing the slider returns the camera control to center and sends the configured center action.
+- **Transmission:** sequential shifting, automatic transmission controls, and an H-shifter with range and splitter buttons.
+- **Truck controls:** configurable in-app buttons for common ETS2 keyboard actions.
+- **Live input and telemetry:** the Windows app can show controller input and, when the ETS2 telemetry plugin is installed, game telemetry and cab indicators.
+- **Three local connection options:** Wi-Fi/LAN, USB ADB reverse, and USB tethering.
+- **Windows desktop utility:** start and monitor the bridge, configure startup, set up USB forwarding and firewall rules, and install the optional telemetry plugin.
+- **Android app:** immersive landscape interface with wake lock and haptics.
 
-> **No PowerShell or terminal steps required!**
+## Requirements
 
-### 1. One-Time Driver Requirement
-Install the official **ViGEmBus** Windows driver (by Nefarius) and reboot Windows if prompted.
-Verify it in **Device Manager → System devices** → **Virtual Gamepad Emulation Bus**.
+### To play
 
-*(Optional, for live speed/gear/fuel/indicator sync)*: install `scs-telemetry.dll` using the **Telemetry Plugin** button inside the desktop app.
+- A Windows PC running Euro Truck Simulator 2.
+- An Android phone with CabWheel Controller installed.
+- The Windows CabWheel bridge running on the PC.
+- The **ViGEmBus** virtual gamepad driver installed on Windows. The bridge uses it to present an Xbox 360 controller to ETS2.
+- A local Wi-Fi/LAN connection, or a USB connection configured for ADB reverse or USB tethering.
 
-### 2. Launch `ETS2WheelBridge.exe`
-Double-click:
+### To build from source
 
-```text
-desktop\dist\ETS2WheelBridge.exe
-```
+- Windows PowerShell.
+- Python 3.10 or later and pip.
+- Node.js and npm.
+- Android SDK with Android Build Tools and Java/JDK for the APK build. The Android Gradle wrapper is included.
+- PyInstaller dependencies installed from server/requirements.txt for the Windows executable build.
 
-Inside the flat-matte dark desktop window:
-1. Click **Start Bridge** (or enable **Auto-Start** so it starts automatically next time).
-2. Choose your connection method:
-   - **Wi-Fi / LAN:** Click **Allow Firewall** once (UAC prompt adds inbound rules for TCP `8765` + UDP `8766` on Domain/Private/Public), then click **Copy IP** next to your Wi-Fi/LAN address.
-   - **USB Cable (ADB Reverse — lowest latency, 100% offline):** Plug in your phone with USB Debugging enabled, click **Setup USB (ADB)** (`adb reverse tcp:8765 tcp:8765`), and use `127.0.0.1` on the phone.
-   - **USB Tethering:** Enable USB Tethering on Android, click **Copy IP** next to the USB Tether adapter address.
-3. Optional: click **Telemetry Plugin** to copy `scs-telemetry.dll` into `<ETS2>\bin\win_x64\plugins\`.
-4. Watch the **Live Input Monitor** (Steer / Brake / Gas / Clutch + Speed / Gear / Fuel) to verify input before launching ETS2.
-5. Minimize to the Windows **system tray** while playing. Settings persist in `%APPDATA%\ETS2WheelBridge\settings.json`.
+## Download and install
 
-*(A collapsible **Activity Log** is built in for quick troubleshooting.)*
+Prebuilt files are generated locally by the build scripts and are not stored in this repository. To build them, see [Build from source](#build-from-source).
 
-### 3. Open **CabWheel** on Your Phone
-1. Install `app\android\app\build\outputs\apk\debug\app-debug.apk` on your Android device.
-2. Open **CabWheel**, enter the PC IP (or `127.0.0.1` for USB ADB), and tap **Connect**.
-3. Wait for the status badge to turn green (**CONNECTED**).
+### Windows bridge
 
----
+1. Build the Windows application using scripts/build-windows-app.ps1.
+2. Install ViGEmBus if it is not already installed.
+3. Run desktop/dist/ETS2WheelBridge.exe.
+4. Select **Start Bridge**. Use **Auto-Start** if you want the bridge to start automatically on later launches.
 
-## 1. Architecture Overview (v3.0)
+The desktop app can be minimized to the system tray. Its settings are saved in the current Windows user's application data directory.
 
-```text
-+--------------------------------------+     WebSocket JSON (Offline)     +-----------------------------------------+
-|  Android APK (CabWheel v3.0.0)       | ===============================> |  Windows Desktop App & Bridge           |
-|  - Capacitor 9.2 + Vite 8 + TS       |     state (~60Hz) + btn +        |  - ETS2WheelBridge.exe (Tkinter+pystray)|
-|  - Default All-in-One Cockpit        |     100ms heartbeat ping         |  - server/ets2_bridge/ (asyncio)        |
-|  - Gyro / Wheel / Slider Steering    |                                  |  - WebSocket TCP 8765 + UDP disc. 8766  |
-|  - Multi-touch Pedals + Clutch       | <=============================== |  - ~125Hz (8ms) Axis Interpolator       |
-|  - H-Shifter / Sequential / Auto     |     status + pong + 15Hz         |  - 1500ms Safety Watchdog               |
-|  - Mini Telemetry Cluster & Synced   |     diff-only telemetry          |  - vgamepad (ViGEmBus Xbox 360)         |
-|    Cab Indicators (local fallback)   |                                  |  - pynput (32 ETS2 hotkeys, num0-num9)  |
-|  - Native Immersive Fullscreen,      |                                  |  - telemetry.py (OpenFileMappingW+mmap) |
-|    WakeLock, Haptics, sensorLandscape|                                  +--------------------+--------------------+
-+------------------+-------------------+                                                       |
-                   |                                                                           v
-                   |  3 Offline Transports:                               +-----------------------------------------+
-                   |   1. Wi-Fi / LAN     (ws://<PC_LAN_IP>:8765)         |  Euro Truck Simulator 2 (Windows)       |
-                   |   2. USB Cable / ADB (ws://127.0.0.1:8765)           |  - Left Stick X  -> Steering            |
-                   |   3. USB Tethering   (ws://<USB_TETHER_IP>:8765)     |  - Right Trigger -> Gas / Throttle      |
-                   +----------------------------------------------------> |  - Left Trigger  -> Brake / Reverse     |
-                                                                          |  - Right Stick Y -> Clutch (optional)   |
-                                                                          |  - Keyboard      -> 32 Truck Hotkeys    |
-                                                                          |  - Local\SCSTelemetry -> Live Dashboard |
-                                                                          +-----------------------------------------+
-```
+### Android app
 
-### Key v3.0 Highlights
-- **Smooth `~125Hz` (`8ms`) Axis Interpolation:** Server-side monotonic interpolator (`steer_smoothing_rate=22.0`, `pedal_smoothing_rate=50.0`, `0.0005` hold epsilon, `dt <= 0.05s`) with quantized `vgamepad` update deduplication removes Wi-Fi burst stutter.
-- **Reliable Watchdog:** `1500ms` default watchdog paired with `100ms` client heartbeats prevents false wheel snap-offs while safely resetting all axes and releasing held keys on disconnect or freeze.
-- **Zero-Dependency ETS2 Telemetry:** `server/ets2_bridge/telemetry.py` reads `Local\SCSTelemetry` (`RenCloud/scs-sdk-plugin` v1.12, verified `scs-telemetry-common.hpp` offsets including `truck_f` at byte `948`) using Python stdlib `OpenFileMappingW` + `mmap`. Broadcasts diffs at `15Hz` and gracefully falls back when `scs-telemetry.dll` is not installed.
-- **100% Offline, Performance-Tuned APK:** Zero external URLs, zero `backdrop-filter`, GPU-only `transform` updates via a single `requestAnimationFrame` loop (pauses when backgrounded), `contain: layout style paint`, O(1) 2-bucket rolling TX rate counter, snapshot deduplication, and global `error`/`unhandledrejection` banner.
-- **Flat, Matte, Borderless Cockpit UI:**
-  - **Default `All-in-One` layout:** bottom-left steering wheel with big `52px` blind-touch Left/Right blinker pills right atop it, center switch panel, right-top dedicated Transmission box, right-bottom pedals + optional Clutch. Optional **`Classic`**, **`Manual`**, and **`Wheel`** layouts.
-  - **3 Transmission Types:** `H-Shifter` (6-speed + R + N gate, Range/Splitter, Hold/Tap mode), `Sequential` (`+`/`−` paddles), and `Auto` (`R`/`N`/`D`).
-  - **3 Steering Modes:** `Gyro` (`dt`-normalized `dampValue`, `0.35°` noise floor, progressive curve), `Wheel` (Rotary or Swipe L/R, `26px` inner radius guard, grab deadband, `0.35°` micro-jitter hold lock, rim-ratio damping, `140ms` re-grip pause, `ResizeObserver` recache, `180°–900°` lock, gentler auto-center), and `Slider`.
-  - **1-Tap Presets:** `Highway`, `Balanced`, `Responsive`.
-  - **Mini Telemetry Cluster:** Speed (`km/h` / `mph`), speed limit pill (coral when speeding), gear, cruise badge, fuel bar + range, RPM bar, and warning dots (`AIR` / `BATT` / `TEMP`). Indicators (blinkers, hazards, beacon, engine, park, lights, high beam, wipers, cruise, engine brake, diff lock, axle lift, trailer) auto-sync to live ETS2 states with local CSS blinking/latched fallback.
-- **Native Android Polish:** Sticky immersive fullscreen (`BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`), edge-to-edge display cutouts (`shortEdges`), `sensorLandscape`, native `FLAG_KEEP_SCREEN_ON`, `OVER_SCROLL_NEVER`, `textZoom(100)`, disabled zoom/long-press, explicit `hardwareAccelerated="true"`, and a `1500ms` double-back exit guard.
-- **Custom Geometric App Icon:** Figma-style flat vector icon (`app/assets/icon.svg`, `icon-512.png`) rendered to 4× supersampled Pillow PNGs across all 5 Android densities (`mdpi` → `xxxhdpi`, adaptive foreground + legacy square/round, `#16181f` adaptive background) and bundled as `desktop\assets\ets2_wheel.ico`.
+1. Build the APK using scripts/build-apk.ps1.
+2. Install the resulting app/android/app/build/outputs/apk/debug/app-debug.apk on the phone. For example, with an authorized Android device connected and ADB available, run:
+   
+       adb install -r app/android/app/build/outputs/apk/debug/app-debug.apk
 
----
+3. Open **CabWheel**, enter the PC address and port, and connect.
 
-## 2. Project Layout
+## Connect the phone to the PC
 
-```text
-controller/
-├── desktop/
-│   ├── main.py                      # Entry point for ETS2WheelBridge.exe
-│   ├── app.py                       # Tkinter + pystray flat-matte dark UI
-│   ├── bridge_runner.py             # Bridge lifecycle, USB/Firewall/Telemetry helpers
-│   ├── settings_store.py            # Persistent %APPDATA%\ETS2WheelBridge\settings.json
-│   ├── ETS2WheelBridge.spec         # PyInstaller spec
-│   ├── assets/
-│   │   ├── ets2_wheel.ico           # Multi-size Windows app icon
-│   │   └── icon-512.png
-│   └── dist/
-│       └── ETS2WheelBridge.exe      # Standalone windowed executable (~32 MB)
-├── server/
-│   ├── server.py                    # CLI entrypoint
-│   ├── requirements.txt             # websockets, vgamepad, pynput
-│   ├── pyproject.toml               # Package metadata & pytest config
-│   ├── ets2_bridge/                 # Modular async bridge package
-│   │   ├── config.py                # BridgeConfig dataclass (1500ms watchdog, smoothing, telemetry)
-│   │   ├── gamepad.py               # ViGEmBus VX360Gamepad + dry-run adapter + update dedup
-│   │   ├── hotkeys.py               # 32 ETS2 hotkey specs & safe release controller
-│   │   ├── keyboard.py              # pynput adapter (incl. Numpad VK codes num0-num9)
-│   │   ├── network.py               # Interface discovery, UDP 8766 responder, ADB reverse helper
-│   │   ├── protocol.py              # Typed JSON parser/validator & outbound packet builders
-│   │   ├── server.py                # WebSocket server, ~125Hz interpolator, watchdog, CLI
-│   │   └── telemetry.py             # Stdlib OpenFileMappingW + mmap Local\SCSTelemetry reader
-│   └── tests/                       # 56 pytest unit/integration tests
-├── app/
-│   ├── package.json                 # Capacitor 9.2, Vite 8, TypeScript, Vitest (v3.0.0)
-│   ├── capacitor.config.json        # androidScheme: "http", cleartext: true, #090c10
-│   ├── assets/
-│   │   ├── icon.svg                 # Figma-style geometric flat app icon source
-│   │   └── icon-512.png
-│   ├── src/                         # core/, input/, native/, styles/, ui/, __tests__/ (44 tests)
-│   ├── dist/                        # 100% offline production bundle
-│   └── android/                     # Capacitor Android project (outputs app-debug.apk)
-├── scripts/
-│   ├── build-windows-app.ps1        # Build ETS2WheelBridge.exe (-CreateShortcut optional)
-│   ├── build-apk.ps1                # Build Android APK (-Offline, -Install optional)
-│   ├── generate_icons.py            # Generate 4× supersampled Android mipmap PNGs
-│   ├── install-telemetry-plugin.ps1 # Auto-detect ETS2 & copy scs-telemetry.dll
-│   ├── setup-firewall.ps1           # Idempotent TCP 8765 / UDP 8766 firewall rules
-│   ├── start-server.ps1             # CLI launcher for server\server.py
-│   └── start-usb.ps1                # CLI launcher with ADB reverse + --usb
-├── README.md
-├── ets2_phone_controller_master_plan.md
-└── ai_execution_guide_prompt_sequence.md
-```
+Start the bridge on Windows before connecting from the phone. The bridge listens on TCP port **8765** for the WebSocket control connection. UDP port **8766** is used for local discovery.
 
----
+### Wi-Fi or LAN
 
-## 3. Euro Truck Simulator 2 Configuration
+Connect both devices to the same local network. In the desktop app, use the displayed PC LAN address (or **Copy IP**) as the phone's server address. Allow the bridge through Windows Firewall on the network profile you use. The desktop app's firewall setup may request Windows administrator approval.
 
-### Verify the Virtual Xbox 360 Controller (`joy.cpl`)
-1. Start the bridge (click **Start Bridge** in `ETS2WheelBridge.exe`).
-2. Press `Win + R`, run `joy.cpl`, and confirm **Controller (XBOX 360 For Windows)** appears.
-3. Open **Properties → Test**:
-   - Steer left/right → **X Axis** moves smoothly.
-   - Slide **Gas** / **Brake** → triggers respond smoothly and return to `0` on release.
-   - Enable optional **Clutch** → **Right Stick Y** responds independently of steering.
-   - Disconnect the phone → all axes reset to neutral and held keys are released automatically.
+### USB cable with ADB reverse
 
-### Recommended ETS2 Control Settings
-Go to **Options → Controls** in Euro Truck Simulator 2:
-1. Set controller mode to **Keyboard + XInput Gamepad**.
-2. **Axis assignments & calibration:**
-   - **Steering axis:** Left Stick X — **`0%` deadzone**, **`0%` non-linearity** (the phone app provides progressive curves and jitter filtering).
-   - **Steering autocenter:** set **OFF** in ETS2 if using Gyro or the app's own Wheel auto-center so they don't fight each other.
-   - **Acceleration axis:** Right Trigger — **`0%` deadzone**.
-   - **Brake axis:** Left Trigger — **`0%` deadzone**.
-   - **Clutch axis (optional):** Right Stick Y — **`0%` deadzone** (when using H-Shifter with analog clutch enabled).
-3. **H-Shifter mapping:** Bind ETS2's Shifter Position 1–6 / Reverse to Numpad `num1`–`num6` and `num0`, Range toggle to `num7`, and Splitter toggle to `num8`.
+This option carries the connection over USB and does not need a router or internet connection.
 
-### Complete 32-Action ETS2 Hotkey Table
+1. Enable **Developer options** and **USB debugging** on Android.
+2. Connect the phone to the PC with a data-capable cable and accept the debugging prompt.
+3. In the desktop app, choose **Setup USB (ADB)**, or run scripts/start-usb.ps1.
+4. Enter **127.0.0.1** as the server address in CabWheel.
 
-#### Original 12 Controls
-| Action ID | ETS2 Function | Default Key | Input Mode |
-|---|---|---|---|
-| `left_blinker` | Left Indicator | `[` | Tap |
-| `right_blinker` | Right Indicator | `]` | Tap |
-| `hazards` | Hazard Lights | `f` | Tap |
-| `lights` | Headlights Cycle | `l` | Tap |
-| `high_beam` | High Beams | `k` | Tap |
-| `wipers` | Wipers Cycle | `p` | Tap |
-| `engine` | Engine Start/Stop | `e` | Tap |
-| `handbrake` | Parking Brake | `space` | Tap |
-| `cruise` | Cruise Control | `c` | Tap |
-| `horn` | Air Horn | `n` | Hold |
-| `cam_in` | Interior Camera | `1` | Tap |
-| `cam_out` | Chase Camera | `2` | Tap |
+### USB tethering
 
-#### Sequential & Truck Sim Controls (10)
-| Action ID | ETS2 Function | Default Key | Input Mode |
-|---|---|---|---|
-| `shift_up` | Shift Up (Sequential) | `shift` | Tap |
-| `shift_down` | Shift Down (Sequential) | `ctrl` | Tap |
-| `engine_brake` | Engine Brake Toggle | `b` | Tap |
-| `retarder_up` | Retarder Increase | `;` | Tap |
-| `retarder_down` | Retarder Decrease | `'` | Tap |
-| `diff_lock` | Differential Lock | `v` | Tap |
-| `trailer_attach` | Attach / Detach Trailer | `t` | Tap |
-| `beacon` | Warning Beacon | `o` | Tap |
-| `axle_lift` | Lift / Drop Axle | `u` | Tap |
-| `cruise_res` | Cruise Control Resume | `r` | Tap |
+Enable USB tethering in Android's network settings, then use the USB network address shown by the Windows desktop app as the server address in CabWheel.
 
-#### H-Shifter & Range/Splitter Controls (10 — Numpad VK codes)
-| Action ID | ETS2 Function | Default Key | Input Mode |
-|---|---|---|---|
-| `gear_r` | H-Shifter Reverse | `num0` | Hold |
-| `gear_1` | H-Shifter Gear 1 | `num1` | Hold |
-| `gear_2` | H-Shifter Gear 2 | `num2` | Hold |
-| `gear_3` | H-Shifter Gear 3 | `num3` | Hold |
-| `gear_4` | H-Shifter Gear 4 | `num4` | Hold |
-| `gear_5` | H-Shifter Gear 5 | `num5` | Hold |
-| `gear_6` | H-Shifter Gear 6 | `num6` | Hold |
-| `range_toggle` | Range Selector (Hi/Lo) | `num7` | Tap |
-| `splitter_toggle` | Splitter Selector (Hi/Lo) | `num8` | Tap |
-| `gear_n` | H-Shifter Neutral | `num9` | Tap |
+## Configure ETS2
 
----
+In ETS2's controller settings, enable the virtual Xbox controller and bind the axes to the controls you want. The default mapping is:
 
-## 4. Connection Modes (All 100% Offline)
+| Virtual controller input | CabWheel function | Suggested ETS2 binding |
+| --- | --- | --- |
+| Left stick X | Steering | Steering axis |
+| Right trigger | Throttle | Acceleration axis |
+| Left trigger | Brake | Brake axis |
+| Right stick X | Camera slider | Look left/right axis |
+| Right stick Y | Optional clutch | Clutch axis |
 
-- **Wi-Fi / LAN (`ws://<PC_LAN_IP>:8765`):** Connect PC and phone to the same router (no internet required). Use the physical Wi-Fi/Ethernet IPv4 address — ignore virtual adapters like WSL, Hyper-V, VirtualBox, or VMware.
-- **USB Cable / ADB Reverse (`ws://127.0.0.1:8765`):** Lowest latency, zero router/firewall needed. Enable **USB Debugging** on Android, click **Setup USB (ADB)** in `ETS2WheelBridge.exe` (or run `.\scripts\start-usb.ps1`), and enter `127.0.0.1` in the phone app.
-- **USB Tethering (`ws://<USB_TETHER_IP>:8765`):** Enable **USB tethering** on Android (mobile data can be off) and connect to the `Remote NDIS` adapter's IPv4 address shown in the desktop app or `ipconfig`.
+The camera slider returns its virtual axis to neutral on release and taps the app's **Interior Camera** action (default keyboard key **1**) to restore the forward cab view. Make sure that action is bound in ETS2. ETS2's own camera settings can also affect how quickly the view settles at center.
 
----
+CabWheel's button panel sends keyboard actions. Make sure ETS2's key bindings match the actions you use in the app. Avoid assigning the same key to unrelated game functions.
 
-## 5. Optional: Advanced / Developer CLI, Building & Testing
+## Build from source
 
-You only need the terminal if you are modifying source code, rebuilding executables/APKs, or running headless.
+Run commands from the repository root in PowerShell.
 
-### Running the Python Bridge via CLI
-Install Python dependencies (`websockets>=14.0`, `vgamepad>=0.1.0`, `pynput>=1.7.7`):
+### Build the Android APK
 
-```powershell
-pip install -r server\requirements.txt
-```
+    .\scripts\build-apk.ps1
 
-Launch directly or via helper scripts:
+The script builds the web app, syncs Capacitor's Android project, and invokes the Gradle build. Add **-Install** to install the APK on a connected, authorized Android device if supported by the script.
 
-```powershell
-python server\server.py
-.\scripts\start-server.ps1
-.\scripts\start-usb.ps1
-```
+You can also build only the web app:
 
-Key CLI flags for `server\server.py`:
-- `--host` (default: `0.0.0.0`), `--port` (default: `8765`)
-- `--usb` — run `adb reverse tcp:<port> tcp:<port>` for connected devices
-- `--watchdog-ms` (default: `1500`; `0` disables)
-- `--steer-smoothing` (default: `22.0`), `--pedal-smoothing` (default: `50.0`)
-- `--no-discovery` / `--discovery-port` (default: `8766`)
-- `--no-keyboard`, `--no-telemetry`
-- `--dry-run`, `--allow-dry-run`, `--verbose` (`-v`)
+    Set-Location app
+    npm ci
+    npm run build
 
-### Helper Scripts (`scripts/`)
-| Script | Purpose |
-|---|---|
-| `build-windows-app.ps1` | Builds `desktop\dist\ETS2WheelBridge.exe` via PyInstaller (`-CreateShortcut` adds a Desktop shortcut) |
-| `build-apk.ps1` | Runs `npm run build`, `npx --no-install cap sync android`, and `gradlew assembleDebug` (`-Offline`, `-Install`) |
-| `generate_icons.py` | Renders 4× supersampled Android mipmap PNGs (`mdpi` → `xxxhdpi`, adaptive + legacy) from `app/assets/` |
-| `install-telemetry-plugin.ps1` | Auto-detects ETS2 install path and copies `scs-telemetry.dll` into `<ETS2>\bin\win_x64\plugins\` |
-| `setup-firewall.ps1` | Idempotent inbound firewall rules for TCP `8765` and UDP `8766` (`-IncludePublic`, `-SkipUdp`) |
-| `start-server.ps1` | PowerShell wrapper for `server\server.py` |
-| `start-usb.ps1` | Sets up `adb reverse tcp:8765 tcp:8765` and runs `server\server.py --usb` |
+### Build the Windows desktop executable
 
-### Building the Windows App
-```powershell
-.\scripts\build-windows-app.ps1 -CreateShortcut
-```
-Uses Python 3.14 + Tkinter + `pystray` + `Pillow` + PyInstaller (`--onefile --windowed --icon=desktop\assets\ets2_wheel.ico`).
+    .\scripts\build-windows-app.ps1
 
-### Building the Android APK & Icons
-```powershell
-python scripts\generate_icons.py
-.\scripts\build-apk.ps1 -Offline -Install
-```
-Output APK: `app\android\app\build\outputs\apk\debug\app-debug.apk`.
+The script prepares the Python environment and packages the desktop bridge with PyInstaller. The executable is written to desktop/dist/ETS2WheelBridge.exe.
 
-### Automated Tests & Production Build
-- **Backend (`56` tests):**
-  ```powershell
-  pytest server/tests -v
-  ```
-- **Frontend (`44` tests + typecheck/build):**
-  ```powershell
-  cd app
-  npx vitest run
-  npm run build
-  ```
-  (`npm run build` runs `tsc --noEmit && vite build`.)
+To run the Python bridge directly during development:
 
----
+    python -m pip install -r server/requirements.txt
+    python server/server.py
 
-## 6. Troubleshooting
+The standalone server supports command-line options; run python server/server.py --help to see the available options.
 
-- **Local `ws://` blocked on Android 9+:** Confirm `app/capacitor.config.json` has `"androidScheme": "http"` and `"cleartext": true` (required on Capacitor 9 so WebView allows `ws://` without HTTPS mixed-content blocking), and `AndroidManifest.xml` has `android:usesCleartextTraffic="true"`.
-- **Wi-Fi connection blocked:** Click **Allow Firewall** in `ETS2WheelBridge.exe` (or run `.\scripts\setup-firewall.ps1` elevated). If your router enables AP/Client Isolation, switch to **USB Cable (ADB Reverse)** or **USB Tethering**.
-- **ViGEmBus missing:** Install the official ViGEmBus driver and reboot. Use `--dry-run` / `--allow-dry-run` for driverless UI testing.
-- **No live telemetry / indicators not syncing:** Ensure `scs-telemetry.dll` (`RenCloud/scs-sdk-plugin` v1.12) is installed in `<ETS2>\bin\win_x64\plugins\` via the **Telemetry Plugin** button or `.\scripts\install-telemetry-plugin.ps1`. Without it, the app falls back cleanly to local CSS indicator state.
-- **ADB shows `unauthorized` / `offline`:** Unlock the phone and accept the **Allow USB debugging?** prompt, check that you are using a data-capable USB cable, or re-run **Setup USB (ADB)** after replugging.
-- **Gyro feels tilted off-center:** Hold your phone in your natural driving position and tap the recenter button. Switch to **Wheel** or **Slider** steering mode anytime from settings.
-- **Wrong IP selected:** Never use virtual adapters (`vEthernet (WSL)`, Hyper-V, VirtualBox, VMware). Use your physical Wi-Fi/Ethernet IP, USB Tether IP, or `127.0.0.1` over ADB.
-# CabWheel---Mobile-ETS2-controller
+## Repository layout
+
+    app/                         Capacitor, TypeScript, and Vite Android app
+      src/                       UI, input handling, transport, and protocol
+      android/                   Native Android project and Gradle wrapper
+    desktop/                     Windows desktop UI and executable packaging config
+    server/                      Python WebSocket bridge and ETS2 integrations
+      ets2_bridge/               Gamepad, hotkeys, networking, config, telemetry
+      tests/                     Automated Python tests
+    scripts/                     Windows build, setup, and utility scripts
+    README.md                    Project documentation
+
+## Troubleshooting
+
+- **Phone cannot connect:** confirm the bridge is running, check the PC address and port, and allow inbound TCP 8765 through Windows Firewall for the active network profile. On ADB, confirm adb devices lists the phone and the reverse rule is active.
+- **No controller appears in ETS2:** install ViGEmBus, restart Windows if its installer requests it, and check that the bridge reports a connected virtual gamepad.
+- **Controls connect but do not affect the game:** select the virtual Xbox controller in ETS2 and bind its axes. Check that ETS2 is receiving keyboard input for button actions.
+- **Camera does not move or return:** bind the virtual right-stick X axis to ETS2 camera look and bind the app's Interior Camera action (default key 1) to the game's forward cab view. The slider returns the axis to neutral on release and sends that key action; the game's camera settings can also affect the return.
+- **Telemetry is blank:** telemetry is optional. Install the plugin from the desktop app, check that it is in ETS2's bin/win_x64/plugins directory, then restart the game.
+- **USB ADB is unavailable:** use a data cable, enable USB debugging, unlock the phone, and accept its authorization prompt. USB tethering or Wi-Fi/LAN are alternatives.
+
+## Privacy and network use
+
+CabWheel is designed to send controller and optional telemetry data between the phone and PC over the selected local connection. It does not require a cloud service for normal operation. Network firewall rules and USB debugging are managed by Windows/Android and should be configured for devices and networks you trust.
+
+## Contributing
+
+Bug reports and improvements are welcome. Include your Windows and Android versions, connection method, steps to reproduce, and relevant logs with reports. Do not include private IP information, personal settings files, or credentials.
+
+## License and authorship
+
+No license has been declared for this repository. Until a license is added, you do not have an explicit grant to redistribute or modify the project. Author credit has not been specified in this README.
