@@ -151,6 +151,10 @@ CabWheel is designed to send controller and optional telemetry data between the 
 
 Bug reports and improvements are welcome. Include your Windows and Android versions, connection method, steps to reproduce, and relevant logs with reports. Do not include private IP information, personal settings files, or credentials.
 
-## License and authorship
+## Author
 
-No license has been declared for this repository. Until a license is added, you do not have an explicit grant to redistribute or modify the project. Author credit has not been specified in this README.
+John Cristian Laroa
+
+## License
+
+No license has been declared for this repository. Until a license is added, you do not have an explicit grant to redistribute or modify the project.
